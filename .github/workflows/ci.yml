@@ -1,0 +1,244 @@
+name: CI - Build and Push Docker Images
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  AWS_REGION: us-west-2
+  ECR_REPOSITORY: online-boutique
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: ubuntu-latest
+    
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Build and push adservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/adservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/adservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push cartservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/cartservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/cartservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push checkoutservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/checkoutservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/checkoutservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push currencyservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/currencyservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/currencyservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push emailservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/emailservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/emailservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push frontend
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/frontend
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/frontend:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push loadgenerator
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/loadgenerator
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/loadgenerator:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push paymentservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/paymentservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/paymentservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push productcatalogservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/productcatalogservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/productcatalogservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push recommendationservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/recommendationservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/recommendationservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push shippingservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/shippingservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/shippingservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push shoppingassistantservice
+      uses: docker/build-push-action@v5
+      with:
+        context: ./src/shoppingassistantservice
+        push: true
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/shoppingassistantservice:${{ github.sha }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Update image tags in Helm values
+      run: |
+        # Create a temporary values file with the new image tags
+        cat > /tmp/values-override.yaml << EOF
+        images:
+          repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          tag: ${{ github.sha }}
+        
+        adService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/adservice
+            tag: ${{ github.sha }}
+        
+        cartService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/cartservice
+            tag: ${{ github.sha }}
+        
+        checkoutService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/checkoutservice
+            tag: ${{ github.sha }}
+        
+        currencyService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/currencyservice
+            tag: ${{ github.sha }}
+        
+        emailService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/emailservice
+            tag: ${{ github.sha }}
+        
+        frontend:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/frontend
+            tag: ${{ github.sha }}
+        
+        loadGenerator:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/loadgenerator
+            tag: ${{ github.sha }}
+        
+        paymentService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/paymentservice
+            tag: ${{ github.sha }}
+        
+        productCatalogService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/productcatalogservice
+            tag: ${{ github.sha }}
+        
+        recommendationService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/recommendationservice
+            tag: ${{ github.sha }}
+        
+        shippingService:
+          image:
+            repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}/shippingservice
+            tag: ${{ github.sha }}
+        EOF
+
+    - name: Upload Helm values
+      uses: actions/upload-artifact@v4
+      with:
+        name: helm-values
+        path: /tmp/values-override.yaml
+
+    - name: Output image information
+      run: |
+        echo "Built and pushed images with tag: ${{ github.sha }}"
+        echo "ECR Repository: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}"
+        echo "Images pushed:"
+        echo "  - adservice:${{ github.sha }}"
+        echo "  - cartservice:${{ github.sha }}"
+        echo "  - checkoutservice:${{ github.sha }}"
+        echo "  - currencyservice:${{ github.sha }}"
+        echo "  - emailservice:${{ github.sha }}"
+        echo "  - frontend:${{ github.sha }}"
+        echo "  - loadgenerator:${{ github.sha }}"
+        echo "  - paymentservice:${{ github.sha }}"
+        echo "  - productcatalogservice:${{ github.sha }}"
+        echo "  - recommendationservice:${{ github.sha }}"
+        echo "  - shippingservice:${{ github.sha }}"
+        echo "  - shoppingassistantservice:${{ github.sha }}"
