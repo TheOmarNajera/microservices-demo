@@ -12,36 +12,63 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Create the Memorystore (redis) instance
-resource "google_redis_instance" "redis-cart" {
-  name           = "redis-cart"
-  memory_size_gb = 1
-  region         = var.region
+# Security group for ElastiCache Redis
+resource "aws_security_group" "redis" {
+  count       = var.enable_redis ? 1 : 0
+  name        = "${local.name_prefix}-redis-sg"
+  description = "Security group for Redis ElastiCache cluster"
+  vpc_id      = module.vpc.vpc_id
 
-  # count specifies the number of instances to create;
-  # if var.memorystore is true then the resource is enabled
-  count          = var.memorystore ? 1 : 0
-
-  redis_version  = "REDIS_7_0"
-  project        = var.gcp_project_id
-
-  depends_on = [
-    module.enable_google_apis
-  ]
-}
-
-# Edit contents of Memorystore kustomization.yaml file to target new Memorystore (redis) instance
-resource "null_resource" "kustomization-update" {
-  provisioner "local-exec" {
-    interpreter = ["bash", "-exc"]
-    command     = "sed -i \"s/REDIS_CONNECTION_STRING/${google_redis_instance.redis-cart[0].host}:${google_redis_instance.redis-cart[0].port}/g\" ../kustomize/components/memorystore/kustomization.yaml"
+  ingress {
+    from_port   = 6379
+    to_port     = 6379
+    protocol    = "tcp"
+    cidr_blocks = [module.vpc.vpc_cidr_block]
   }
 
-  # count specifies the number of instances to create;
-  # if var.memorystore is true then the resource is enabled
-  count          = var.memorystore ? 1 : 0
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 
-  depends_on = [
-    resource.google_redis_instance.redis-cart
-  ]
+  tags = merge(local.common_tags, {
+    Name = "${local.name_prefix}-redis-sg"
+  })
+}
+
+# ElastiCache subnet group
+resource "aws_elasticache_subnet_group" "redis" {
+  count      = var.enable_redis ? 1 : 0
+  name       = "${local.name_prefix}-redis-subnet-group"
+  subnet_ids = module.vpc.private_subnets
+
+  tags = local.common_tags
+}
+
+# ElastiCache Redis replication group
+resource "aws_elasticache_replication_group" "redis" {
+  count = var.enable_redis ? 1 : 0
+
+  replication_group_id       = "${local.name_prefix}-redis"
+  description                = "Redis cluster for Online Boutique cart service"
+
+  node_type                  = var.redis_node_type
+  port                       = 6379
+  parameter_group_name       = "default.redis7"
+  num_cache_clusters         = var.redis_num_cache_nodes
+
+  subnet_group_name          = aws_elasticache_subnet_group.redis[0].name
+  security_group_ids         = [aws_security_group.redis[0].id]
+
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = false
+
+  # Maintenance window
+  maintenance_window         = "sun:05:00-sun:06:00"
+  snapshot_retention_limit   = 5
+  snapshot_window           = "03:00-05:00"
+
+  tags = local.common_tags
 }

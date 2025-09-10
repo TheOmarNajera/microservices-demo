@@ -12,6 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-gcp_project_id = "<project_id_here>"
+# AWS Configuration
+aws_region = "us-west-2"
+project_name = "online-boutique"
+environment = "dev"
 
-memorystore = false
+# EKS Cluster Configuration
+cluster_name = "online-boutique-cluster"
+cluster_version = "1.28"
+
+# Node Group Configuration
+node_group_instance_types = ["t3.medium"]
+node_group_desired_size = 2
+node_group_max_size = 4
+node_group_min_size = 1
+
+# Redis Configuration
+enable_redis = true
+redis_node_type = "cache.t3.micro"
+redis_num_cache_nodes = 1
+
+# ECR Configuration
+ecr_repository_name = "online-boutique"
+
+# GitHub Configuration (set these values)
+github_repository = "your-username/microservices-demo"
+# github_token = "your-github-token"  # Set this as an environment variable or in terraform.tfvars

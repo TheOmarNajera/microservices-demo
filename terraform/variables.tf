@@ -12,21 +12,58 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-variable "gcp_project_id" {
+variable "aws_region" {
   type        = string
-  description = "The GCP project ID to apply this config to"
+  description = "AWS region for resources"
+  default     = "us-west-2"
 }
 
-variable "name" {
+variable "project_name" {
   type        = string
-  description = "Name given to the new GKE cluster"
+  description = "Name of the project"
   default     = "online-boutique"
 }
 
-variable "region" {
+variable "environment" {
   type        = string
-  description = "Region of the new GKE cluster"
-  default     = "us-central1"
+  description = "Environment name (dev, staging, prod)"
+  default     = "dev"
+}
+
+variable "cluster_name" {
+  type        = string
+  description = "Name of the EKS cluster"
+  default     = "online-boutique-cluster"
+}
+
+variable "cluster_version" {
+  type        = string
+  description = "Kubernetes version for the EKS cluster"
+  default     = "1.28"
+}
+
+variable "node_group_instance_types" {
+  type        = list(string)
+  description = "EC2 instance types for the EKS node group"
+  default     = ["t3.medium"]
+}
+
+variable "node_group_desired_size" {
+  type        = number
+  description = "Desired number of nodes in the EKS node group"
+  default     = 2
+}
+
+variable "node_group_max_size" {
+  type        = number
+  description = "Maximum number of nodes in the EKS node group"
+  default     = 4
+}
+
+variable "node_group_min_size" {
+  type        = number
+  description = "Minimum number of nodes in the EKS node group"
+  default     = 1
 }
 
 variable "namespace" {
@@ -35,13 +72,39 @@ variable "namespace" {
   default     = "default"
 }
 
-variable "filepath_manifest" {
-  type        = string
-  description = "Path to Online Boutique's Kubernetes resources, written using Kustomize"
-  default     = "../kustomize/"
+variable "enable_redis" {
+  type        = bool
+  description = "If true, creates an ElastiCache Redis cluster for cart service"
+  default     = true
 }
 
-variable "memorystore" {
-  type        = bool
-  description = "If true, Online Boutique's in-cluster Redis cache will be replaced with a Google Cloud Memorystore Redis cache"
+variable "redis_node_type" {
+  type        = string
+  description = "Instance type for Redis cluster nodes"
+  default     = "cache.t3.micro"
+}
+
+variable "redis_num_cache_nodes" {
+  type        = number
+  description = "Number of cache nodes for Redis cluster"
+  default     = 1
+}
+
+variable "ecr_repository_name" {
+  type        = string
+  description = "Name of the ECR repository for container images"
+  default     = "online-boutique"
+}
+
+variable "github_repository" {
+  type        = string
+  description = "GitHub repository in format owner/repo"
+  default     = ""
+}
+
+variable "github_token" {
+  type        = string
+  description = "GitHub token for OIDC authentication"
+  sensitive   = true
+  default     = ""
 }
